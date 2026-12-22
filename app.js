@@ -329,64 +329,88 @@ document.addEventListener("DOMContentLoaded", () => {
         };
     }
 
+    function showFileNamePopup(defaultName) {
+        return new Promise(resolve => {
+            if (!document.getElementById("barcode-file-popup-style")) {
+                const style = document.createElement("style");
+                style.id = "barcode-file-popup-style";
+                style.textContent = ".barcode-name-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}.barcode-name-dialog{width:100%;max-width:360px;background:#fff;border-radius:18px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:left;font-family:Segoe UI,Arial,sans-serif}.barcode-name-dialog h3{margin:0 0 7px;color:#172033;font-size:20px}.barcode-name-dialog p{margin:0 0 18px;color:#64748b;font-size:13px}.barcode-name-dialog input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}.barcode-name-actions{display:flex;gap:10px;margin-top:18px}.barcode-name-actions button{margin:0;padding:11px;border-radius:10px}.barcode-name-cancel{background:#eef2f7;color:#334155}.barcode-name-confirm{background:#673ab7;color:#fff}";
+                document.head.appendChild(style);
+            }
+            const backdrop = document.createElement("div"); backdrop.className = "barcode-name-backdrop";
+            const dialog = document.createElement("div"); dialog.className = "barcode-name-dialog";
+            const heading = document.createElement("h3"); heading.textContent = "Name your CSV file";
+            const description = document.createElement("p"); description.textContent = "Choose a clear name for your barcode report.";
+            const input = document.createElement("input"); input.type = "text"; input.value = defaultName; input.maxLength = 80; input.autocomplete = "off";
+            const actions = document.createElement("div"); actions.className = "barcode-name-actions";
+            const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "barcode-name-cancel"; cancel.textContent = "Cancel";
+            const confirm = document.createElement("button"); confirm.type = "button"; confirm.className = "barcode-name-confirm"; confirm.textContent = "Continue";
+            actions.append(cancel, confirm); dialog.append(heading, description, input, actions); backdrop.appendChild(dialog); document.body.appendChild(backdrop);
+            const finish = value => { backdrop.remove(); resolve(value); };
+            cancel.onclick = () => finish(null);
+            backdrop.onclick = e => { if (e.target === backdrop) finish(null); };
+            confirm.onclick = () => { const clean = input.value.trim().replace(/[\\/:*?"<>|]/g, "-").replace(/\.csv$/i, "").trim(); if (!clean) { input.focus(); return; } finish(clean); };
+            input.addEventListener("keydown", e => { if (e.key === "Enter") confirm.click(); if (e.key === "Escape") finish(null); });
+            input.focus(); input.select();
+        });
+    }
+
+    function downloadBarcodeCSV(csv, fileName) {
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+        const a = document.createElement("a"); a.href = url; a.download = fileName + ".csv"; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     // ==========================================
     // 4. COPY & EXPORT CSV (Barcode) 
     // ==========================================
     const copyBtn = document.getElementById("copyBtn");
     if (copyBtn) {
-        copyBtn.onclick = () => {
+        copyBtn.onclick = async () => {
             if (barcodeData.length === 0) return alert("No data to copy!");
-            let text = "Serial\tPhoto\tRemark\tDate & Time\tStatus\n";
-            barcodeData.forEach(e => {
-                text += `${e.module}\t${e.image}\t${e.remark}\t${e.datetime}\t${e.synced ? "Synced" : "Pending"}\n`;
-            });
-            navigator.clipboard.writeText(text).then(() => alert("Copied!")).catch(err => alert("Failed: " + err));
+            try {
+                await syncBarcodeToSheet();
+                let text = "Serial\tPhoto\tRemark\tDate & Time\tStatus\n";
+                barcodeData.forEach(e => { text += e.module + "\t" + e.image + "\t" + e.remark + "\t" + e.datetime + "\t" + (e.synced ? "Synced" : "Pending") + "\n"; });
+                await navigator.clipboard.writeText(text);
+                alert("Google Sheet updated and data copied!");
+            } catch (err) { alert("Copy / Sheet update failed: " + err.message); }
         };
     }
 
     const exportBtn = document.getElementById("exportBtn");
     if (exportBtn) {
-        exportBtn.onclick = () => {
+        exportBtn.onclick = async () => {
             if (barcodeData.length === 0) return alert("No data to export!");
-            let csv = "Serial,Photo,Remark,Date & Time,Status\n";
-            barcodeData.forEach(e => {
-                csv += `"${e.module}","${e.image}","${e.remark}","${e.datetime}","${e.synced ? 'Synced' : 'Pending'}"\n`;
-            });
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-            a.download = "SagarBarcode_Data.csv";
-            a.click();
+            const fileName = await showFileNamePopup("SagarBarcode_Data"); if (!fileName) return;
+            try {
+                await syncBarcodeToSheet();
+                let csv = "Serial,Photo,Remark,Date & Time,Status\n";
+                barcodeData.forEach(e => { csv += '"' + e.module + '","'+ e.image + '","'+ e.remark + '","'+ e.datetime + '","'+ (e.synced ? "Synced" : "Pending") + '"\n'; });
+                downloadBarcodeCSV(csv, fileName); alert("Google Sheet updated and CSV downloaded!");
+            } catch (err) { alert("Export / Sheet update failed: " + err.message); }
         };
     }
 
     // ==========================================
     // 5. GOOGLE SHEET SYNC LOGIC 
     // ==========================================
+    async function syncBarcodeToSheet() {
+        const unsyncedData = barcodeData.filter(e => !e.synced); if (unsyncedData.length === 0) return true;
+        const syncBtn = document.getElementById("syncBtn"); if (syncBtn) { syncBtn.innerText = "Syncing..."; syncBtn.disabled = true; }
+        try {
+            await fetch(WEBAPP_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(unsyncedData) });
+            barcodeData.forEach(e => e.synced = true); localStorage.setItem("barcodeData", JSON.stringify(barcodeData)); updateTable(); return true;
+        } catch (error) { throw new Error("Google Sheet sync failed: " + error.message); }
+        finally { if (syncBtn) { syncBtn.innerText = "Update Google Sheet"; syncBtn.disabled = false; } }
+    }
+
     const syncBtn = document.getElementById("syncBtn");
     if (syncBtn) {
         syncBtn.onclick = async () => {
-            const unsyncedData = barcodeData.filter(e => !e.synced);
-            if (unsyncedData.length === 0) return alert("Saara data pehle se hi synced hai!");
-
-            syncBtn.innerText = "Syncing...";
-            syncBtn.disabled = true;
-
-            try {
-                await fetch(WEBAPP_URL, {
-                    method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(unsyncedData)
-                });
-
-                barcodeData.forEach(e => e.synced = true);
-                localStorage.setItem("barcodeData", JSON.stringify(barcodeData));
-                updateTable();
-                alert("Data Google Sheet mein update ho gaya!");
-            } catch (error) {
-                alert("Sync Error: " + error.message);
-            } finally {
-                syncBtn.innerText = "Update Google Sheet";
-                syncBtn.disabled = false;
-            }
+            if (barcodeData.length === 0) return alert("No data to sync!");
+            try { await syncBarcodeToSheet(); alert("Data Google Sheet mein update ho gaya!"); }
+            catch (error) { alert("Sync Error: " + error.message); }
         };
     }
 
@@ -422,22 +446,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const shareWaBtn = document.getElementById("shareWaBtn");
     if(shareWaBtn) {
         shareWaBtn.onclick = async () => {
-            if (barcodeData.length === 0) return alert("Bhai, share karne ke liye koi data nahi hai!");
-            let csv = "Serial,Photo,Remark,Date & Time,Status\n";
-            barcodeData.forEach(e => {
-                csv += `"${e.module}","${e.image}","${e.remark}","${e.datetime}","${e.synced ? 'Synced' : 'Pending'}"\n`;
-            });
-            const file = new File([csv], "SagarBarcode_Data.csv", { type: "text/csv" });
-
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({ files: [file], title: 'SagarBarcode Data', text: 'Scanned Barcode Data file.' });
-                } catch (err) {}
-            } else {
-                let textData = "Scanned Barcodes:\n\n";
-                barcodeData.forEach(e => textData += `${e.module}\n`);
-                window.open(`https://wa.me/?text=${encodeURIComponent(textData)}`, '_blank');
-            }
+            if (barcodeData.length === 0) return alert("Share karne ke liye koi data nahi hai!");
+            const fileName = await showFileNamePopup("SagarBarcode_Data"); if (!fileName) return;
+            try {
+                await syncBarcodeToSheet();
+                let csv = "Serial,Photo,Remark,Date & Time,Status\n";
+                barcodeData.forEach(e => { csv += '"' + e.module + '","'+ e.image + '","'+ e.remark + '","'+ e.datetime + '","'+ (e.synced ? "Synced" : "Pending") + '"\n'; });
+                const file = new File([csv], fileName + ".csv", { type: "text/csv" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: "SagarBarcode Data", text: "Scanned Barcode Data file." });
+                } else {
+                    downloadBarcodeCSV(csv, fileName);
+                    let textData = "CSV saved as " + fileName + ".csv. Please attach the downloaded file.\n\n";
+                    barcodeData.forEach(e => textData += e.module + "\n");
+                    window.open("https://wa.me/?text=" + encodeURIComponent(textData), "_blank");
+                }
+            } catch (err) { if (err.name !== "AbortError") alert("WhatsApp share / Sheet update failed: " + err.message); }
         };
     }
 
