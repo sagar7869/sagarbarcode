@@ -1,11 +1,12 @@
 // DHYAN DEIN: Maine yahan v1 ko v2 kar diya hai, taaki purana cache turant delete ho jaye.
-const CACHE_NAME = "sagar-scan-v4"; 
+const CACHE_NAME = "sagar-scan-v5"; 
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
-  "https://unpkg.com/html5-qrcode"
+  "./scanner-polyfill.js",
+  "./vendor/xlsx.full.min.js"
 ];
 
 // Install Service Worker
