@@ -384,7 +384,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (barcodeData.length === 0) return alert("No data to export!");
             const fileName = await showFileNamePopup("SagarBarcode_Data"); if (!fileName) return;
             try {
-                await syncBarcodeToSheet();
+                await syncBarcodeToSheet(fileName);
                 let csv = "Serial,Photo,Remark,Date & Time,Status\n";
                 barcodeData.forEach(e => { csv += '"' + e.module + '","'+ e.image + '","'+ e.remark + '","'+ e.datetime + '","'+ (e.synced ? "Synced" : "Pending") + '"\n'; });
                 downloadBarcodeCSV(csv, fileName); alert("Google Sheet updated and CSV downloaded!");
@@ -395,14 +395,32 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==========================================
     // 5. GOOGLE SHEET SYNC LOGIC 
     // ==========================================
-    async function syncBarcodeToSheet() {
-        const unsyncedData = barcodeData.filter(e => !e.synced); if (unsyncedData.length === 0) return true;
-        const syncBtn = document.getElementById("syncBtn"); if (syncBtn) { syncBtn.innerText = "Syncing..."; syncBtn.disabled = true; }
+    async function syncBarcodeToSheet(fileName = "") {
+        // Export / WhatsApp: send every record in this batch so existing Sheet rows get the selected filename.
+        // Copy / manual sync: send only records that have not been synced yet.
+        const recordsToSync = fileName
+            ? barcodeData.map(e => ({ ...e, fileName }))
+            : barcodeData.filter(e => !e.synced);
+        if (recordsToSync.length === 0) return true;
+
+        const syncBtn = document.getElementById("syncBtn");
+        if (syncBtn) { syncBtn.innerText = "Syncing..."; syncBtn.disabled = true; }
         try {
-            await fetch(WEBAPP_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" }, body: JSON.stringify(unsyncedData) });
-            barcodeData.forEach(e => e.synced = true); localStorage.setItem("barcodeData", JSON.stringify(barcodeData)); updateTable(); return true;
-        } catch (error) { throw new Error("Google Sheet sync failed: " + error.message); }
-        finally { if (syncBtn) { syncBtn.innerText = "Update Google Sheet"; syncBtn.disabled = false; } }
+            await fetch(WEBAPP_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(recordsToSync)
+            });
+            barcodeData.forEach(e => e.synced = true);
+            localStorage.setItem("barcodeData", JSON.stringify(barcodeData));
+            updateTable();
+            return true;
+        } catch (error) {
+            throw new Error("Google Sheet sync failed: " + error.message);
+        } finally {
+            if (syncBtn) { syncBtn.innerText = "Update Google Sheet"; syncBtn.disabled = false; }
+        }
     }
 
     const syncBtn = document.getElementById("syncBtn");
@@ -449,7 +467,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (barcodeData.length === 0) return alert("Share karne ke liye koi data nahi hai!");
             const fileName = await showFileNamePopup("SagarBarcode_Data"); if (!fileName) return;
             try {
-                await syncBarcodeToSheet();
+                await syncBarcodeToSheet(fileName);
                 let csv = "Serial,Photo,Remark,Date & Time,Status\n";
                 barcodeData.forEach(e => { csv += '"' + e.module + '","'+ e.image + '","'+ e.remark + '","'+ e.datetime + '","'+ (e.synced ? "Synced" : "Pending") + '"\n'; });
                 const file = new File([csv], fileName + ".csv", { type: "text/csv" });
