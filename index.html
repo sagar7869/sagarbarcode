@@ -28,6 +28,7 @@
 <nav>
   <button class="tabBtn activeTab" data-tab="barcodeTab">Barcode</button>
   <button class="tabBtn" data-tab="qrTab">QR Code</button>
+  <button class="tabBtn" data-tab="batchTab">Batch Scan</button>
 </nav>
 
 <section id="barcodeTab" class="tabSection" style="display:block;">
@@ -69,6 +70,31 @@
   <button id="syncBtn">Update Google Sheet</button>
   <!-- Barcode Clear All Button -->
   <button id="clearAllBtn" class="clear-btn" onclick="clearBarcodeData()">🗑️ Clear All Barcode Data</button>
+</section>
+
+<section id="batchTab" class="tabSection">
+  <div class="card">
+    <strong>Batch Barcode Scanner</strong>
+    <div>Total Scanned: <span id="batchTotalCount">0</span></div>
+    <div id="batchScanMessage" class="batch-scan-message">Ready to scan</div>
+  </div>
+
+  <div class="card">
+    <div id="batch-reader" style="display:none;"></div>
+    <button id="startBatchScan" class="batch-start-btn">Start Scan</button>
+  </div>
+
+  <div class="table-wrapper">
+    <table id="batchTable">
+      <tr><th>Serial Number</th><th>Date &amp; Time</th><th>Status</th></tr>
+    </table>
+  </div>
+
+  <button id="copyBatchBtn">Copy Table</button>
+  <button id="exportBatchBtn">Export CSV</button>
+  <button id="shareBatchWaBtn" style="background:#25D366;color:white;">Share on WhatsApp 🟢</button>
+  <button id="syncBatchBtn">Update Google Sheet</button>
+  <button id="clearBatchBtn" class="clear-btn">🗑️ Clear All</button>
 </section>
 
 <section id="qrTab" class="tabSection">
