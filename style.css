@@ -174,5 +174,10 @@ input[type=range] {
 /* Hide inactive camera placeholder and keep footer clear of Android navigation controls */
 .hidden { display: none !important; }
 footer {
-  padding-bottom: calc(15px + env(safe-area-inset-bottom, 28px));
+  padding: 15px 0 64px;
+  min-height: 24px;
+  box-sizing: border-box;
+  line-height: 24px;
+  position: relative;
+  z-index: 1;
 }
