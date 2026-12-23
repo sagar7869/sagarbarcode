@@ -301,16 +301,23 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
                 videoElem.srcObject = nativeVideoStream;
                 videoTrack = nativeVideoStream.getVideoTracks()[0];
+                await videoElem.play();
 
                 let barcodeDetector = null;
                 if ("BarcodeDetector" in window) {
                     try {
-                        barcodeDetector = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13"] });
-                    } catch (e) { barcodeDetector = null; }
+                        const supportedFormats = await BarcodeDetector.getSupportedFormats();
+                        const batchFormats = ["code_128", "code_39", "ean_13"].filter(format => supportedFormats.includes(format));
+                        if (batchFormats.length) {
+                            barcodeDetector = new BarcodeDetector({ formats: batchFormats });
+                        }
+                    } catch (e) {
+                        console.log("Batch BarcodeDetector setup error", e);
+                    }
                 }
                 if (!barcodeDetector) {
                     await closeOverlay();
-                    alert("Barcode scanning is not supported by this browser.");
+                    alert("Is browser mein supported barcode format nahi mila. Chrome update karke dobara try karein.");
                     return;
                 }
 
