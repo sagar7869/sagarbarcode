@@ -25,9 +25,8 @@ if (!fs.existsSync(wasmPath)) {
 fs.copyFileSync(wasmPath, path.join(out, "zxing_reader.wasm"));
 
 execFileSync(
-  process.execPath,
+  require.resolve("esbuild/bin/esbuild"),
   [
-    require.resolve("esbuild/bin/esbuild"),
     path.join(root, "scripts", "scanner-polyfill.js"),
     "--bundle",
     "--platform=browser",
