@@ -3,6 +3,8 @@ const WEBAPP_URL = "https://script.google.com/macros/s/AKfycbybuMNHEyOEtOzLICttG
 document.addEventListener("DOMContentLoaded", () => {
     let barcodeData = JSON.parse(localStorage.getItem("barcodeData") || "[]");
     let qrDataList = JSON.parse(localStorage.getItem("qrDataList") || "[]");
+    let batchData = JSON.parse(localStorage.getItem("batchData") || "[]");
+    let isBatchScanning = false;
     let audioCtx = null;
     
     let nativeVideoStream = null;
@@ -71,8 +73,12 @@ document.addEventListener("DOMContentLoaded", () => {
         
         const reader = document.getElementById("reader");
         const qrReader = document.getElementById("qr-reader");
+        const batchReader = document.getElementById("batch-reader");
         if(reader) { reader.style.display = "none"; reader.innerHTML = ""; reader.classList.remove("full-view"); }
         if(qrReader) { qrReader.style.display = "none"; qrReader.innerHTML = ""; qrReader.classList.remove("full-view"); }
+        if(batchReader) { batchReader.style.display = "none"; batchReader.innerHTML = ""; batchReader.classList.remove("full-view"); }
+        isBatchScanning = false;
+        updateBatchScanButton();
     }
 
     function updateFlashUI() {
@@ -241,6 +247,226 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         };
     }
+
+
+    // ==========================================
+    // 2.5. BATCH BARCODE SCANNER (Independent)
+    // ==========================================
+    const startBatchScanBtn = document.getElementById("startBatchScan");
+    const batchMessage = document.getElementById("batchScanMessage");
+
+    function updateBatchScanButton() {
+        if (!startBatchScanBtn) return;
+        startBatchScanBtn.innerText = isBatchScanning ? "Stop Scan" : "Start Scan";
+        startBatchScanBtn.classList.toggle("batch-stop-btn", isBatchScanning);
+        if (batchMessage) batchMessage.innerText = isBatchScanning ? "Scanning continuously..." : "Ready to scan";
+    }
+
+    function updateBatchTable() {
+        const table = document.getElementById("batchTable");
+        if (!table) return;
+        table.innerHTML = "";
+        const header = table.insertRow();
+        ["Serial Number", "Date & Time", "Status"].forEach(label => {
+            const th = document.createElement("th");
+            th.textContent = label;
+            header.appendChild(th);
+        });
+        batchData.forEach(item => {
+            const row = table.insertRow();
+            const serialCell = row.insertCell();
+            serialCell.textContent = item.module;
+            const timeCell = row.insertCell();
+            timeCell.textContent = item.datetime || "";
+            const statusCell = row.insertCell();
+            statusCell.textContent = item.synced ? "Synced" : "Pending";
+            statusCell.style.color = item.synced ? "green" : "red";
+            statusCell.style.fontWeight = "bold";
+        });
+        const count = document.getElementById("batchTotalCount");
+        if (count) count.innerText = batchData.length;
+    }
+
+    if (startBatchScanBtn) {
+        startBatchScanBtn.onclick = async () => {
+            if (isBatchScanning) {
+                await closeOverlay();
+                return;
+            }
+
+            const videoElem = openOverlay("batch-reader");
+            try {
+                nativeVideoStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }
+                });
+                videoElem.srcObject = nativeVideoStream;
+                videoTrack = nativeVideoStream.getVideoTracks()[0];
+
+                let barcodeDetector = null;
+                if ("BarcodeDetector" in window) {
+                    try {
+                        barcodeDetector = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13"] });
+                    } catch (e) { barcodeDetector = null; }
+                }
+                if (!barcodeDetector) {
+                    await closeOverlay();
+                    alert("Barcode scanning is not supported by this browser.");
+                    return;
+                }
+
+                isBatchScanning = true;
+                updateBatchScanButton();
+                const seenSerials = new Set(batchData.map(item => String(item.module || "").trim()));
+                let detectionRunning = false;
+
+                detectionInterval = setInterval(async () => {
+                    if (detectionRunning || !videoElem || videoElem.readyState < 2) return;
+                    detectionRunning = true;
+                    try {
+                        const detected = await barcodeDetector.detect(videoElem);
+                        const serial = detected.length && detected[0].rawValue
+                            ? detected[0].rawValue.trim()
+                            : "";
+                        if (serial && !seenSerials.has(serial)) {
+                            seenSerials.add(serial);
+                            batchData.push({
+                                module: serial,
+                                image: "",
+                                remark: "",
+                                datetime: new Date().toLocaleString("en-GB"),
+                                synced: false
+                            });
+                            localStorage.setItem("batchData", JSON.stringify(batchData));
+                            updateBatchTable();
+                            playBeep();
+                            if (batchMessage) batchMessage.innerText = "Added: " + serial;
+                        }
+                    } catch (err) {
+                        console.log("Batch detection error", err);
+                    } finally {
+                        detectionRunning = false;
+                    }
+                }, 250);
+            } catch (err) {
+                await closeOverlay();
+                alert("Batch Scanner Camera Error: " + err.message);
+            }
+        };
+    }
+
+    updateBatchTable();
+    updateBatchScanButton();
+
+    function batchCsvCell(value) {
+        return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+    }
+
+    async function syncBatchToSheet(fileName = "") {
+        const records = fileName
+            ? batchData.map(item => ({ ...item, fileName }))
+            : batchData.filter(item => !item.synced);
+        if (!records.length) return true;
+
+        const button = document.getElementById("syncBatchBtn");
+        if (button) { button.innerText = "Syncing..."; button.disabled = true; }
+        try {
+            await fetch(WEBAPP_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(records)
+            });
+            batchData.forEach(item => item.synced = true);
+            localStorage.setItem("batchData", JSON.stringify(batchData));
+            updateBatchTable();
+            return true;
+        } catch (error) {
+            throw new Error("Google Sheet sync failed: " + error.message);
+        } finally {
+            if (button) { button.innerText = "Update Google Sheet"; button.disabled = false; }
+        }
+    }
+
+    const copyBatchBtn = document.getElementById("copyBatchBtn");
+    if (copyBatchBtn) copyBatchBtn.onclick = async () => {
+        if (!batchData.length) return alert("No batch data to copy!");
+        try {
+            await syncBatchToSheet();
+            let text = "Serial Number\tDate & Time\tStatus\n";
+            batchData.forEach(item => {
+                text += item.module + "\t" + (item.datetime || "") + "\t" + (item.synced ? "Synced" : "Pending") + "\n";
+            });
+            await navigator.clipboard.writeText(text);
+            alert("Google Sheet updated and batch table copied!");
+        } catch (error) {
+            alert("Copy / Sheet update failed: " + error.message);
+        }
+    };
+
+    const exportBatchBtn = document.getElementById("exportBatchBtn");
+    if (exportBatchBtn) exportBatchBtn.onclick = async () => {
+        if (!batchData.length) return alert("No batch data to export!");
+        const fileName = await showFileNamePopup("SagarBarcode_Batch");
+        if (!fileName) return;
+        try {
+            await syncBatchToSheet(fileName);
+            let csv = "Serial Number,Date & Time,Status\n";
+            batchData.forEach(item => {
+                csv += [item.module, item.datetime || "", item.synced ? "Synced" : "Pending"].map(batchCsvCell).join(",") + "\n";
+            });
+            downloadBarcodeCSV(csv, fileName);
+            alert("Google Sheet updated and Batch CSV downloaded!");
+        } catch (error) {
+            alert("Batch export / Sheet update failed: " + error.message);
+        }
+    };
+
+    const shareBatchBtn = document.getElementById("shareBatchWaBtn");
+    if (shareBatchBtn) shareBatchBtn.onclick = async () => {
+        if (!batchData.length) return alert("Share karne ke liye koi batch data nahi hai!");
+        const fileName = await showFileNamePopup("SagarBarcode_Batch");
+        if (!fileName) return;
+        try {
+            await syncBatchToSheet(fileName);
+            let csv = "Serial Number,Date & Time,Status\n";
+            batchData.forEach(item => {
+                csv += [item.module, item.datetime || "", item.synced ? "Synced" : "Pending"].map(batchCsvCell).join(",") + "\n";
+            });
+            const file = new File([csv], fileName + ".csv", { type: "text/csv" });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: "SagarBarcode Batch Data", text: "Batch scanned barcode serial numbers." });
+            } else {
+                downloadBarcodeCSV(csv, fileName);
+                const message = "CSV saved as " + fileName + ".csv. Please attach the downloaded file.\n\n" +
+                    batchData.map(item => item.module).join("\n");
+                window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank");
+            }
+        } catch (error) {
+            if (error.name !== "AbortError") alert("Batch share / Sheet update failed: " + error.message);
+        }
+    };
+
+    const syncBatchBtn = document.getElementById("syncBatchBtn");
+    if (syncBatchBtn) syncBatchBtn.onclick = async () => {
+        if (!batchData.length) return alert("No batch data to sync!");
+        try {
+            await syncBatchToSheet();
+            alert("Batch data Google Sheet mein update ho gaya!");
+        } catch (error) {
+            alert("Batch sync error: " + error.message);
+        }
+    };
+
+    const clearBatchBtn = document.getElementById("clearBatchBtn");
+    if (clearBatchBtn) clearBatchBtn.onclick = async () => {
+        if (!batchData.length) return alert("Pehle se hi Batch table empty hai!");
+        if (!confirm("Kya aap poora Batch Scan data clear karna chahte hain?")) return;
+        if (isBatchScanning) await closeOverlay();
+        batchData = [];
+        localStorage.removeItem("batchData");
+        updateBatchTable();
+        alert("Batch Scan data successfully clear ho gaya!");
+    };
 
     // ==========================================
     // 3. TABLE UPDATE & SUBMIT LOGIC 
