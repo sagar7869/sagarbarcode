@@ -158,3 +158,14 @@ input[type=range] {
 #batchTable { width: 100%; border-collapse: collapse; background: white; }
 #batchTable th { background: #f8f9fa; padding: 12px 5px; border-bottom: 2px solid #eee; font-size: 13px; color: #666; }
 #batchTable td { padding: 10px 5px; border-bottom: 1px solid #f1f1f1; font-size: 13px; overflow-wrap: anywhere; }
+
+
+/* Batch Scan button colours - force consistent visibility */
+#batchTab #startBatchScan { background: #ff9800 !important; color: #fff !important; }
+#batchTab #startBatchScan.batch-stop-btn { background: #dc3545 !important; color: #fff !important; }
+#batchTab #copyBatchBtn { background: #2196f3 !important; color: #fff !important; }
+#batchTab #exportBatchBtn { background: #673ab7 !important; color: #fff !important; }
+#batchTab #shareBatchWaBtn { background: #25D366 !important; color: #fff !important; }
+#batchTab #syncBatchBtn { background: #ff9800 !important; color: #fff !important; }
+#batchTab #clearBatchBtn { background: #dc3545 !important; color: #fff !important; }
+#batchTab button:disabled { opacity: .65; cursor: not-allowed; }
