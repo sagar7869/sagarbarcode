@@ -169,3 +169,10 @@ input[type=range] {
 #batchTab #syncBatchBtn { background: #ff9800 !important; color: #fff !important; }
 #batchTab #clearBatchBtn { background: #dc3545 !important; color: #fff !important; }
 #batchTab button:disabled { opacity: .65; cursor: not-allowed; }
+
+
+/* Hide inactive camera placeholder and keep footer clear of Android navigation controls */
+.hidden { display: none !important; }
+footer {
+  padding-bottom: calc(15px + env(safe-area-inset-bottom, 28px));
+}
