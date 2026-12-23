@@ -146,3 +146,15 @@ input[type=range] {
 .nav-item { display: flex; flex-direction: column; align-items: center; color: white; font-size: 11px; font-weight: 500; cursor: pointer; width: 33%; }
 .nav-item .icon { font-size: 20px; margin-bottom: 4px; }
 .nav-item.active-flash { color: #ffeb3b; }
+
+
+/* Batch Scan - isolated additions */
+.batch-start-btn { background: #ff9800; color: white; }
+.batch-stop-btn { background: #dc3545 !important; color: white; }
+#copyBatchBtn { background: #2196f3; color: white; }
+#exportBatchBtn { background: #673ab7; color: white; }
+#syncBatchBtn { background: #ff9800; color: white; }
+.batch-scan-message { margin-top: 8px; color: #64748b; font-size: 13px; }
+#batchTable { width: 100%; border-collapse: collapse; background: white; }
+#batchTable th { background: #f8f9fa; padding: 12px 5px; border-bottom: 2px solid #eee; font-size: 13px; color: #666; }
+#batchTable td { padding: 10px 5px; border-bottom: 1px solid #f1f1f1; font-size: 13px; overflow-wrap: anywhere; }
