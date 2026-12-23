@@ -1,5 +1,5 @@
 // DHYAN DEIN: Maine yahan v1 ko v2 kar diya hai, taaki purana cache turant delete ho jaye.
-const CACHE_NAME = "sagar-scan-v2"; 
+const CACHE_NAME = "sagar-scan-v3"; 
 const ASSETS = [
   "./",
   "./index.html",
