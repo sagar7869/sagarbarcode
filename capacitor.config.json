@@ -1,0 +1,9 @@
+{
+  "appId": "com.sagar.sagarbarcode",
+  "appName": "SagarBarcode Scanner",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
