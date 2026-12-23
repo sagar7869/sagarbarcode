@@ -1,0 +1,20 @@
+{
+  "name": "sagarbarcode-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SagarBarcode Scanner Android wrapper with offline scanning assets",
+  "scripts": {
+    "build:web": "node scripts/build.js",
+    "build:android": "npm run build:web && npx cap add android && node scripts/prepare-android.js && npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.4.3",
+    "@capacitor/core": "7.4.3",
+    "barcode-detector": "3.2.6",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.4.3",
+    "esbuild": "0.27.3"
+  }
+}
