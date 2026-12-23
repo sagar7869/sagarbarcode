@@ -18,7 +18,7 @@ fs.copyFileSync(
 );
 
 const readerEntry = require.resolve("zxing-wasm/reader");
-const wasmPath = path.join(path.dirname(readerEntry), "zxing_reader.wasm");
+const wasmPath = path.resolve(path.dirname(readerEntry), "../../reader/zxing_reader.wasm");
 if (!fs.existsSync(wasmPath)) {
   throw new Error("ZXing offline WebAssembly file not found: " + wasmPath);
 }
