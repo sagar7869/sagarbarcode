@@ -60,7 +60,7 @@ input, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #
 /* ======================================================== */
 /* CAMERA PREVIEW (Peeche chalne wala asli camera)          */
 /* ======================================================== */
-#reader.full-view, #qr-reader.full-view {
+#reader.full-view, #qr-reader.full-view, #batch-reader.full-view {
   display: block !important;
   position: fixed !important;
   top: 0 !important; left: 0 !important;
@@ -68,7 +68,7 @@ input, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #
   z-index: 9000 !important; /* Overlay se ekdum neeche */
   background: #000;
 }
-#reader video, #qr-reader video {
+#reader video, #qr-reader video, #batch-reader video {
   width: 100vw !important; height: 100vh !important;
   object-fit: cover !important; 
   position: absolute !important;
