@@ -184,8 +184,7 @@ footer {
 
 
 /* Android native camera preview is rendered by CameraX underneath the transparent WebView. */
-html, body { background-color: transparent; }
-body.native-scanning { background: transparent !important; }
+html.native-scanning, body.native-scanning { background: transparent !important; }
 body.native-scanning > header,
 body.native-scanning > nav,
 body.native-scanning > section,
