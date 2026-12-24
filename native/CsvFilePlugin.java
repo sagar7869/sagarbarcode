@@ -19,10 +19,17 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-@CapacitorPlugin(name = "CsvFile")
+@CapacitorPlugin(
+    name = "CsvFile",
+    permissions = {
+        @Permission(alias = "notifications", strings = { android.Manifest.permission.POST_NOTIFICATIONS })
+    }
+)
 public class CsvFilePlugin extends Plugin {
     private void showSavedNotification(Uri uri, String fileName, String mimeType) {
         String channelId = "sagarbarcode_downloads";
@@ -53,6 +60,21 @@ public class CsvFilePlugin extends Plugin {
         }
         Toast.makeText(getContext(), fileName + " saved in Downloads/SagarBarcode", Toast.LENGTH_LONG).show();
     }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            call.resolve();
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notificationPermissionResult");
+    }
+
+    @PermissionCallback
+    private void notificationPermissionResult(PluginCall call) {
+        call.resolve();
+    }
+
     private Uri saveToDownloads(String requestedName, String content) throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             throw new IllegalStateException("CSV download requires Android 10 or later.");
