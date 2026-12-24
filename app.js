@@ -681,8 +681,8 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const backdrop = document.createElement("div"); backdrop.className = "barcode-name-backdrop";
             const dialog = document.createElement("div"); dialog.className = "barcode-name-dialog";
-            const heading = document.createElement("h3"); heading.textContent = "Name your CSV file";
-            const description = document.createElement("p"); description.textContent = "Choose a clear name for your barcode report.";
+            const heading = document.createElement("h3"); heading.textContent = "Name your Excel file";
+            const description = document.createElement("p"); description.textContent = "Choose a clear name for your Excel report.";
             const input = document.createElement("input"); input.type = "text"; input.value = defaultName; input.maxLength = 80; input.autocomplete = "off";
             const actions = document.createElement("div"); actions.className = "barcode-name-actions";
             const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "barcode-name-cancel"; cancel.textContent = "Cancel";
@@ -730,6 +730,55 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         await downloadBarcodeCSV(csv, fileName);
         window.open("https://wa.me/?text=" + encodeURIComponent(message + "\nCSV file downloaded. Please attach it in WhatsApp."), "_blank");
+    }
+
+    // Build a real XLSX workbook so Excel column widths can be stored and auto-sized.
+    function buildExcelBase64(rows) {
+        const worksheet = XLSX.utils.aoa_to_sheet(rows);
+        const columnCount = Math.max(0, ...rows.map(row => row.length));
+        worksheet["!cols"] = Array.from({ length: columnCount }, (_, col) => {
+            const maxLength = rows.reduce((max, row) => {
+                const value = row[col] == null ? "" : String(row[col]);
+                return Math.max(max, value.length);
+            }, 0);
+            return { wch: Math.min(Math.max(maxLength + 2, 12), 48) };
+        });
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Scan Data");
+        return XLSX.write(workbook, { bookType: "xlsx", type: "base64" });
+    }
+
+    async function exportExcelFile(rows, fileName, share = false, title = "SagarBarcode Excel Data", message = "Scanned data file.") {
+        const contentBase64 = buildExcelBase64(rows);
+        const nativePlugin = window.Capacitor && window.Capacitor.isNativePlatform &&
+            window.Capacitor.isNativePlatform() && window.Capacitor.Plugins
+            ? window.Capacitor.Plugins.CsvFile : null;
+        if (nativePlugin) {
+            if (share && nativePlugin.shareXlsx) {
+                await nativePlugin.shareXlsx({ fileName, contentBase64, title, text: message });
+                return;
+            }
+            if (!share && nativePlugin.saveXlsx) {
+                await nativePlugin.saveXlsx({ fileName, contentBase64 });
+                return;
+            }
+        }
+        const bytes = Uint8Array.from(atob(contentBase64), char => char.charCodeAt(0));
+        const file = new File([bytes], fileName + ".xlsx", {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+        if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title, text: message });
+            return;
+        }
+        const url = URL.createObjectURL(file);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = fileName + ".xlsx";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
     }
 
     // ==========================================
