@@ -19,6 +19,7 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -47,7 +48,7 @@ public class NativeScannerPlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
-        if (!hasPermission("camera")) {
+        if (getPermissionState("camera") != PermissionState.GRANTED) {
             requestPermissionForAlias("camera", call, "cameraPermissionCallback");
             return;
         }
@@ -56,7 +57,7 @@ public class NativeScannerPlugin extends Plugin {
 
     @PermissionCallback
     private void cameraPermissionCallback(PluginCall call) {
-        if (hasPermission("camera")) startWithPermission(call);
+        if (getPermissionState("camera") == PermissionState.GRANTED) startWithPermission(call);
         else call.reject("Camera permission is required to scan.");
     }
 
@@ -88,7 +89,12 @@ public class NativeScannerPlugin extends Plugin {
                         provider.unbindAll();
                         camera = provider.bindToLifecycle(getActivity(), CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis);
                         active = true;
-                        call.resolve();
+                        androidx.camera.core.ZoomState zoomState = camera.getCameraInfo().getZoomState().getValue();
+                        JSObject cameraInfo = new JSObject();
+                        cameraInfo.put("zoomMin", zoomState != null ? zoomState.getMinZoomRatio() : 1.0f);
+                        cameraInfo.put("zoomMax", zoomState != null ? zoomState.getMaxZoomRatio() : 3.0f);
+                        cameraInfo.put("cameraFacing", "back");
+                        call.resolve(cameraInfo);
                     } catch (Exception e) { detachPreview(); call.reject("Camera start failed: " + e.getMessage(), e); }
                 }, ContextCompat.getMainExecutor(getContext()));
             } catch (Exception e) { call.reject("Camera preview failed: " + e.getMessage(), e); }
@@ -128,8 +134,16 @@ public class NativeScannerPlugin extends Plugin {
     }
 
     @PluginMethod public void setZoom(PluginCall call) {
-        if (camera != null) camera.getCameraControl().setZoomRatio(call.getDouble("ratio", 1.0).floatValue());
-        call.resolve();
+        if (camera == null) { call.reject("Camera is not running."); return; }
+        androidx.camera.core.ZoomState zoomState = camera.getCameraInfo().getZoomState().getValue();
+        if (zoomState == null) { call.reject("Camera zoom information is unavailable."); return; }
+        float requested = call.getDouble("ratio", 1.0).floatValue();
+        float ratio = Math.max(zoomState.getMinZoomRatio(), Math.min(requested, zoomState.getMaxZoomRatio()));
+        ListenableFuture<Void> zoomFuture = camera.getCameraControl().setZoomRatio(ratio);
+        zoomFuture.addListener(() -> {
+            try { zoomFuture.get(); call.resolve(); }
+            catch (Exception e) { call.reject("Zoom failed: " + e.getMessage(), e); }
+        }, ContextCompat.getMainExecutor(getContext()));
     }
     @PluginMethod public void setTorch(PluginCall call) {
         boolean enabled = call.getBoolean("enabled", false);
