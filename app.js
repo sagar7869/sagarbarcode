@@ -12,6 +12,39 @@ document.addEventListener("DOMContentLoaded", () => {
     let detectionInterval = null;
     let isFlashOn = false;
 
+    const nativeScannerPlugin = window.Capacitor && window.Capacitor.Plugins
+        ? window.Capacitor.Plugins.NativeScanner
+        : null;
+    let nativeScannerListener = null;
+    let nativeScanMode = null;
+
+    async function startNativeScanner(mode, onDetected) {
+        if (!nativeScannerPlugin) return false;
+        try {
+            const reader = document.getElementById(mode === "qr" ? "qr-reader" : mode === "batch" ? "batch-reader" : "reader");
+            if (reader) { reader.style.display = "none"; reader.innerHTML = ""; }
+            scannerOverlay.classList.remove("hidden");
+            document.documentElement.classList.add("native-scanning");
+            document.body.classList.add("native-scanning");
+            document.getElementById("zoomSlider").value = 1;
+            isFlashOn = false;
+            updateFlashUI();
+            nativeScanMode = mode;
+            nativeScannerListener = await nativeScannerPlugin.addListener("barcodeDetected", event => {
+                if (event && event.value) onDetected(event.value);
+            });
+            await nativeScannerPlugin.start({ mode });
+            return true;
+        } catch (error) {
+            document.documentElement.classList.remove("native-scanning");
+            document.body.classList.remove("native-scanning");
+            nativeScanMode = null;
+            if (nativeScannerListener) { await nativeScannerListener.remove(); nativeScannerListener = null; }
+            alert("Native camera start error: " + (error.message || error));
+            return false;
+        }
+    }
+
     // --- Tab Switching ---
     const tabs = document.querySelectorAll(".tabBtn");
     const sections = document.querySelectorAll(".tabSection");
@@ -65,6 +98,15 @@ document.addEventListener("DOMContentLoaded", () => {
             clearInterval(detectionInterval);
             detectionInterval = null;
         }
+        if (nativeScanMode && nativeScannerPlugin) {
+            try { await nativeScannerPlugin.stop(); } catch (e) { console.log("Native camera stop", e); }
+        }
+        nativeScanMode = null;
+        document.body.classList.remove("native-scanning");
+        if (nativeScannerListener) {
+            try { await nativeScannerListener.remove(); } catch (e) {}
+            nativeScannerListener = null;
+        }
         if (nativeVideoStream) {
             nativeVideoStream.getTracks().forEach(t => t.stop());
             nativeVideoStream = null;
@@ -104,10 +146,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (zoomSlider) {
         zoomSlider.addEventListener("input", async (e) => {
             let zoomVal = parseFloat(e.target.value);
-            if (videoTrack) {
-                try {
-                    await videoTrack.applyConstraints({ advanced: [{ zoom: zoomVal }] });
-                } catch (err) { console.log("Zoom not supported", err); }
+            if (nativeScanMode && nativeScannerPlugin) {
+                try { await nativeScannerPlugin.setZoom({ ratio: zoomVal }); }
+                catch (err) { console.log("Native zoom not supported", err); }
+            } else if (videoTrack) {
+                try { await videoTrack.applyConstraints({ advanced: [{ zoom: zoomVal }] }); }
+                catch (err) { console.log("Zoom not supported", err); }
             }
         });
     }
@@ -115,10 +159,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const flashToggleBtn = document.getElementById("flashToggleBtn");
     if (flashToggleBtn) {
         flashToggleBtn.onclick = async () => {
-            if (!videoTrack) return;
+            if (!videoTrack && !(nativeScanMode && nativeScannerPlugin)) return;
             isFlashOn = !isFlashOn;
             try {
-                await videoTrack.applyConstraints({ advanced: [{ torch: isFlashOn }] });
+                if (nativeScanMode && nativeScannerPlugin) await nativeScannerPlugin.setTorch({ enabled: isFlashOn });
+                else await videoTrack.applyConstraints({ advanced: [{ torch: isFlashOn }] });
                 updateFlashUI();
             } catch (e) {
                 isFlashOn = false;
@@ -136,6 +181,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (startScanBtn) {
         startScanBtn.onclick = async () => {
+            const nativeStarted = await startNativeScanner("barcode", async scannedVal => {
+                const isAlreadyExist = barcodeData.some(item => item.module.trim() === scannedVal);
+                playBeep();
+                await closeOverlay();
+                if (isAlreadyExist) {
+                    alert(`⚠️ Duplicate Warning! Barcode "${scannedVal}" pehle se table mein maujood hai.`);
+                    return;
+                }
+                entryFields.style.display = "block";
+                document.getElementById("barcode").value = scannedVal;
+                document.getElementById("datetime").value = new Date().toLocaleString("en-GB");
+            });
+            if (nativeStarted) return;
             const videoElem = openOverlay("reader");
 
             try {
@@ -200,6 +258,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const startQRBtn = document.getElementById("startQR");
     if (startQRBtn) {
         startQRBtn.onclick = async () => {
+            const nativeStarted = await startNativeScanner("qr", async code => {
+                playBeep();
+                await closeOverlay();
+                document.getElementById("qrField").value = code;
+                qrDataList = [{ data: code, time: new Date().toLocaleString("en-GB") }];
+                localStorage.setItem("qrDataList", JSON.stringify(qrDataList));
+                alert("QR Scanned Successfully!");
+            });
+            if (nativeStarted) return;
             const videoElem = openOverlay("qr-reader");
 
             try {
@@ -294,6 +361,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
+            const seenSerials = new Set(batchData.map(item => String(item.module || "").trim()));
+            const nativeStarted = await startNativeScanner("batch", serial => {
+                if (seenSerials.has(serial)) return;
+                seenSerials.add(serial);
+                batchData.push({ module: serial, image: "", remark: "", datetime: new Date().toLocaleString("en-GB"), synced: false });
+                localStorage.setItem("batchData", JSON.stringify(batchData));
+                updateBatchTable();
+                playBeep();
+                if (batchMessage) batchMessage.innerText = "Added: " + serial;
+            });
+            if (nativeStarted) {
+                isBatchScanning = true;
+                updateBatchScanButton();
+                return;
+            }
             const videoElem = openOverlay("batch-reader");
             try {
                 nativeVideoStream = await navigator.mediaDevices.getUserMedia({

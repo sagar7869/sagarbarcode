@@ -181,3 +181,17 @@ footer {
   position: relative;
   z-index: 1;
 }
+
+
+/* Android native camera preview is rendered by CameraX underneath the transparent WebView. */
+html.native-scanning, body.native-scanning { background: transparent !important; }
+body.native-scanning > header,
+body.native-scanning > nav,
+body.native-scanning > section,
+body.native-scanning > footer { visibility: hidden !important; }
+body.native-scanning #scannerOverlay {
+  visibility: visible !important;
+  background: transparent !important;
+  height: 100dvh;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
