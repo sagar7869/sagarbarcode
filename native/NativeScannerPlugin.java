@@ -82,7 +82,7 @@ public class NativeScannerPlugin extends Plugin {
         webView = getBridge().getWebView();
         if (!(webView.getParent() instanceof ViewGroup)) throw new IllegalStateException("WebView parent unavailable");
         webParent = (ViewGroup) webView.getParent();
-        oldBackground = webView.getSolidColor();
+        oldBackground = Color.WHITE;
         webView.setBackgroundColor(Color.TRANSPARENT);
         previewView = new PreviewView(getContext());
         previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
@@ -111,7 +111,7 @@ public class NativeScannerPlugin extends Plugin {
     }
 
     @PluginMethod public void setZoom(PluginCall call) {
-        if (camera != null) camera.getCameraControl().setZoomRatio(call.getFloat("ratio", 1f));
+        if (camera != null) camera.getCameraControl().setZoomRatio(call.getDouble("ratio", 1.0).floatValue());
         call.resolve();
     }
     @PluginMethod public void setTorch(PluginCall call) {
