@@ -50,6 +50,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (error) {
             document.documentElement.classList.remove("native-scanning");
             document.body.classList.remove("native-scanning");
+        document.documentElement.classList.remove("native-scanning");
             nativeScanMode = null;
             if (nativeScannerListener) { await nativeScannerListener.remove(); nativeScannerListener = null; }
             alert("Native camera start error: " + (error.message || error));

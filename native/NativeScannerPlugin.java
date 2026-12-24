@@ -35,9 +35,29 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "NativeScanner", permissions = {@Permission(alias = "camera", strings = {Manifest.permission.CAMERA})})
 public class NativeScannerPlugin extends Plugin {
     private static volatile boolean scannerActiveForBack = false;
+    private static volatile NativeScannerPlugin activePlugin;
 
     public static boolean isScannerActiveForBack() {
         return scannerActiveForBack;
+    }
+
+    public static void stopForBack() {
+        NativeScannerPlugin plugin = activePlugin;
+        if (plugin != null) plugin.stopCameraForBack();
+    }
+
+    private void stopCameraForBack() {
+        active = false;
+        scannerActiveForBack = false;
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (provider != null) provider.unbindAll();
+                if (scanner != null) { scanner.close(); scanner = null; }
+                detachPreview();
+            } catch (Exception e) {
+                android.util.Log.e("NativeScanner", "Back button camera stop failed", e);
+            }
+        });
     }
 
     private ProcessCameraProvider provider;
@@ -68,6 +88,7 @@ public class NativeScannerPlugin extends Plugin {
     }
 
     private void startWithPermission(PluginCall call) {
+        activePlugin = this;
         scannerActiveForBack = true;
         mode = call.getString("mode", "barcode");
         singleResultSent = false;
