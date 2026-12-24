@@ -594,6 +594,17 @@ document.addEventListener("DOMContentLoaded", () => {
         if (totalCountElem) totalCountElem.innerText = barcodeData.length;
     }
 
+    // Retry rescans the serial number while preserving photo/remark fields.
+    const retryBtn = document.getElementById("retryBtn");
+    if (retryBtn) {
+        retryBtn.onclick = async () => {
+            document.getElementById("barcode").value = "";
+            entryFields.style.display = "none";
+            await closeOverlay();
+            startScanBtn.click();
+        };
+    }
+
     const submitBtn = document.getElementById("submitBtn");
     if (submitBtn) {
         submitBtn.onclick = () => {
