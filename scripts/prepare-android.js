@@ -4,6 +4,10 @@ const root = process.cwd();
 const androidDir = path.join(root, "android");
 const manifestPath = path.join(androidDir, "app", "src", "main", "AndroidManifest.xml");
 let manifest = fs.readFileSync(manifestPath, "utf8");
+if (!manifest.includes('android.permission.POST_NOTIFICATIONS')) {
+  manifest = manifest.replace(/<manifest([^>]*)>/,
+    '<manifest$1>\\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />');
+}
 if (!manifest.includes('android.permission.CAMERA')) {
   manifest = manifest.replace(/<manifest([^>]*)>/,
     '<manifest$1>\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />');

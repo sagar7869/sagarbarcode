@@ -7,16 +7,74 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.content.ClipData;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.widget.Toast;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-@CapacitorPlugin(name = "CsvFile")
+@CapacitorPlugin(
+    name = "CsvFile",
+    permissions = {
+        @Permission(alias = "notifications", strings = { android.Manifest.permission.POST_NOTIFICATIONS })
+    }
+)
 public class CsvFilePlugin extends Plugin {
+    private void showSavedNotification(Uri uri, String fileName, String mimeType) {
+        String channelId = "sagarbarcode_downloads";
+        NotificationManager manager = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(channelId, "File downloads", NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("Notifications when SagarBarcode files are saved");
+            manager.createNotificationChannel(channel);
+        }
+        try {
+            Intent open = new Intent(Intent.ACTION_VIEW);
+            open.setDataAndType(uri, mimeType);
+            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            PendingIntent pending = PendingIntent.getActivity(getContext(), (int) System.currentTimeMillis(), open,
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(getContext(), channelId) : new Notification.Builder(getContext());
+            builder.setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Download complete")
+                .setContentText(fileName + " saved in Downloads/SagarBarcode")
+                .setAutoCancel(true)
+                .setContentIntent(pending);
+            if (Build.VERSION.SDK_INT < 33 || getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+            }
+        } catch (Exception ignored) {
+            // File save succeeded; Toast remains as an immediate confirmation.
+        }
+        Toast.makeText(getContext(), fileName + " saved in Downloads/SagarBarcode", Toast.LENGTH_LONG).show();
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            call.resolve();
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notificationPermissionResult");
+    }
+
+    @PermissionCallback
+    private void notificationPermissionResult(PluginCall call) {
+        call.resolve();
+    }
+
     private Uri saveToDownloads(String requestedName, String content) throws Exception {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             throw new IllegalStateException("CSV download requires Android 10 or later.");
@@ -42,6 +100,7 @@ public class CsvFilePlugin extends Plugin {
         ContentValues ready = new ContentValues();
         ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
         getContext().getContentResolver().update(uri, ready, null, null);
+        showSavedNotification(uri, safeName + ".csv", "text/csv");
         return uri;
     }
 
@@ -102,6 +161,7 @@ public class CsvFilePlugin extends Plugin {
         ContentValues ready = new ContentValues();
         ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
         getContext().getContentResolver().update(uri, ready, null, null);
+        showSavedNotification(uri, safeName + ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         return uri;
     }
 
