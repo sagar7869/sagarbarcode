@@ -21,6 +21,7 @@ fs.writeFileSync(gradlePath, gradle);
 const javaDir = path.join(androidDir, "app", "src", "main", "java", "com", "sagar", "sagarbarcode");
 fs.mkdirSync(javaDir, { recursive: true });
 fs.copyFileSync(path.join(root, "native", "NativeScannerPlugin.java"), path.join(javaDir, "NativeScannerPlugin.java"));
+fs.copyFileSync(path.join(root, "native", "CsvFilePlugin.java"), path.join(javaDir, "CsvFilePlugin.java"));
 const activityPath = path.join(javaDir, "MainActivity.java");
 if (!fs.existsSync(activityPath)) throw new Error("Generated MainActivity.java not found");
 let activity = fs.readFileSync(activityPath, "utf8");
@@ -28,6 +29,11 @@ if (!activity.includes("NativeScannerPlugin")) {
   activity = activity.replace(/(package\s+com\.sagar\.sagarbarcode;)/, '$1\n\nimport com.sagar.sagarbarcode.NativeScannerPlugin;');
   activity = activity.replace(/(public class MainActivity extends BridgeActivity\s*\{)/,
     '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(NativeScannerPlugin.class);\n        super.onCreate(savedInstanceState);\n        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {\n            @Override\n            public void handleOnBackPressed() {\n                android.webkit.WebView webView = getBridge().getWebView();\n                if (NativeScannerPlugin.isScannerActiveForBack()) {\n                    NativeScannerPlugin.stopForBack();\n                    // Return to the SagarBarcode app screen; do not close the Android task.\n                    if (webView != null) {\n                        webView.post(() -> webView.evaluateJavascript(\n                            "document.dispatchEvent(new Event(\'nativeScannerBack\'))", null));\n                    }\n                } else if (webView != null && webView.canGoBack()) {\n                    webView.goBack();\n                } else {\n                    finish();\n                }\n            }\n        });\n    }');
+}
+
+if (!activity.includes("CsvFilePlugin")) {
+  activity = activity.replace(/(package\s+com\.sagar\.sagarbarcode;)/, '$1\n\nimport com.sagar.sagarbarcode.CsvFilePlugin;');
+  activity = activity.replace(/registerPlugin\(NativeScannerPlugin\.class\);/, 'registerPlugin(NativeScannerPlugin.class);\n        registerPlugin(CsvFilePlugin.class);');
 }
 fs.writeFileSync(activityPath, activity);
 console.log("Native CameraX + ML Kit scanner configured.");

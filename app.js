@@ -527,8 +527,8 @@ document.addEventListener("DOMContentLoaded", () => {
             batchData.forEach(item => {
                 csv += [item.module, item.datetime || "", item.synced ? "Synced" : "Pending"].map(batchCsvCell).join(",") + "\n";
             });
-            downloadBarcodeCSV(csv, fileName);
-            alert("Google Sheet updated and Batch CSV downloaded!");
+            await downloadBarcodeCSV(csv, fileName);
+            alert("Google Sheet updated and Batch CSV saved in Downloads/SagarBarcode!");
         } catch (error) {
             alert("Batch export / Sheet update failed: " + error.message);
         }
@@ -545,15 +545,7 @@ document.addEventListener("DOMContentLoaded", () => {
             batchData.forEach(item => {
                 csv += [item.module, item.datetime || "", item.synced ? "Synced" : "Pending"].map(batchCsvCell).join(",") + "\n";
             });
-            const file = new File([csv], fileName + ".csv", { type: "text/csv" });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({ files: [file], title: "SagarBarcode Batch Data", text: "Batch scanned barcode serial numbers." });
-            } else {
-                downloadBarcodeCSV(csv, fileName);
-                const message = "CSV saved as " + fileName + ".csv. Please attach the downloaded file.\n\n" +
-                    batchData.map(item => item.module).join("\n");
-                window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank");
-            }
+            await shareCSVFile(csv, fileName, "SagarBarcode Batch Data", "Batch scanned barcode serial numbers.");
         } catch (error) {
             if (error.name !== "AbortError") alert("Batch share / Sheet update failed: " + error.message);
         }
@@ -705,10 +697,39 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function downloadBarcodeCSV(csv, fileName) {
-        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-        const a = document.createElement("a"); a.href = url; a.download = fileName + ".csv"; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    async function downloadBarcodeCSV(csv, fileName) {
+        const nativeCsvPlugin = window.Capacitor && window.Capacitor.isNativePlatform &&
+            window.Capacitor.isNativePlatform() && window.Capacitor.Plugins
+            ? window.Capacitor.Plugins.CsvFile : null;
+        if (nativeCsvPlugin && nativeCsvPlugin.saveCsv) {
+            await nativeCsvPlugin.saveCsv({ fileName, content: csv });
+            return;
+        }
+        const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName + ".csv";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+    }
+
+    async function shareCSVFile(csv, fileName, title, message) {
+        const nativeCsvPlugin = window.Capacitor && window.Capacitor.isNativePlatform &&
+            window.Capacitor.isNativePlatform() && window.Capacitor.Plugins
+            ? window.Capacitor.Plugins.CsvFile : null;
+        if (nativeCsvPlugin && nativeCsvPlugin.shareCsv) {
+            await nativeCsvPlugin.shareCsv({ fileName, content: csv, title, text: message });
+            return;
+        }
+        const file = new File(["\uFEFF", csv], fileName + ".csv", { type: "text/csv;charset=utf-8" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title, text: message });
+            return;
+        }
+        await downloadBarcodeCSV(csv, fileName);
+        window.open("https://wa.me/?text=" + encodeURIComponent(message + "\nCSV file downloaded. Please attach it in WhatsApp."), "_blank");
     }
 
     // ==========================================
@@ -736,8 +757,11 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 await syncBarcodeToSheet(fileName);
                 let csv = "Serial,Photo,Remark,Date & Time,Status\n";
-                barcodeData.forEach(e => { csv += '"' + e.module + '","'+ e.image + '","'+ e.remark + '","'+ e.datetime + '","'+ (e.synced ? "Synced" : "Pending") + '"\n'; });
-                downloadBarcodeCSV(csv, fileName); alert("Google Sheet updated and CSV downloaded!");
+                barcodeData.forEach(e => {
+                    csv += [e.module, e.image, e.remark, e.datetime, e.synced ? "Synced" : "Pending"].map(batchCsvCell).join(",") + "\n";
+                });
+                await downloadBarcodeCSV(csv, fileName);
+                alert("Google Sheet updated and CSV saved in Downloads/SagarBarcode!");
             } catch (err) { alert("Export / Sheet update failed: " + err.message); }
         };
     }
@@ -797,14 +821,16 @@ document.addEventListener("DOMContentLoaded", () => {
     
     const exportQR = document.getElementById("exportQR");
     if (exportQR) {
-        exportQR.onclick = () => {
+        exportQR.onclick = async () => {
             if (qrDataList.length === 0) return alert("No QR data to export!");
             let csv = "QR Data,Date & Time\n";
-            qrDataList.forEach(e => csv += `"${e.data}","${e.time}"\n`);
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-            a.download = "SagarQR_Data.csv";
-            a.click();
+            qrDataList.forEach(e => csv += [e.data, e.time].map(batchCsvCell).join(",") + "\n");
+            try {
+                await downloadBarcodeCSV(csv, "SagarQR_Data");
+                alert("QR CSV saved in Downloads/SagarBarcode!");
+            } catch (error) {
+                alert("QR CSV export failed: " + error.message);
+            }
         };
     }
 
@@ -819,16 +845,10 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 await syncBarcodeToSheet(fileName);
                 let csv = "Serial,Photo,Remark,Date & Time,Status\n";
-                barcodeData.forEach(e => { csv += '"' + e.module + '","'+ e.image + '","'+ e.remark + '","'+ e.datetime + '","'+ (e.synced ? "Synced" : "Pending") + '"\n'; });
-                const file = new File([csv], fileName + ".csv", { type: "text/csv" });
-                if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                    await navigator.share({ files: [file], title: "SagarBarcode Data", text: "Scanned Barcode Data file." });
-                } else {
-                    downloadBarcodeCSV(csv, fileName);
-                    let textData = "CSV saved as " + fileName + ".csv. Please attach the downloaded file.\n\n";
-                    barcodeData.forEach(e => textData += e.module + "\n");
-                    window.open("https://wa.me/?text=" + encodeURIComponent(textData), "_blank");
-                }
+                barcodeData.forEach(e => {
+                    csv += [e.module, e.image, e.remark, e.datetime, e.synced ? "Synced" : "Pending"].map(batchCsvCell).join(",") + "\n";
+                });
+                await shareCSVFile(csv, fileName, "SagarBarcode Data", "Scanned Barcode Data file.");
             } catch (err) { if (err.name !== "AbortError") alert("WhatsApp share / Sheet update failed: " + err.message); }
         };
     }
@@ -839,17 +859,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (qrDataList.length === 0) return alert("Share karne ke liye koi QR data nahi hai!");
             let csv = "QR Data,Date & Time\n";
             qrDataList.forEach(e => csv += `"${e.data}","${e.time}"\n`);
-            const file = new File([csv], "SagarQR_Data.csv", { type: "text/csv" });
-
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({ files: [file], title: 'Sagar QR Data', text: 'Scanned QR Data file.' });
-                } catch (err) {}
-            } else {
-                let textData = "Scanned QR Codes:\n\n";
-                qrDataList.forEach(e => textData += `${e.data}\n`);
-                window.open(`https://wa.me/?text=${encodeURIComponent(textData)}`, '_blank');
-            }
+            await shareCSVFile(csv, "SagarQR_Data", "Sagar QR Data", "Scanned QR Data file.");
         };
     }
 });
