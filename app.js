@@ -126,6 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         nativeScanMode = null;
         document.body.classList.remove("native-scanning");
+        document.documentElement.classList.remove("native-scanning");
         if (nativeScannerListener) {
             try { await nativeScannerListener.remove(); } catch (e) {}
             nativeScannerListener = null;
