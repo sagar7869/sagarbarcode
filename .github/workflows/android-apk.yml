@@ -2,7 +2,7 @@ name: Build SagarBarcode APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, native-camerax-scanner]
     paths:
       - "index.html"
       - "app.js"
@@ -12,6 +12,7 @@ on:
       - "package.json"
       - "capacitor.config.json"
       - "scripts/**"
+      - "native/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
