@@ -108,6 +108,13 @@ document.addEventListener("DOMContentLoaded", () => {
         await stopAllScanners();
     }
 
+    // Android hardware Back closes the active scanner instead of leaving the app.
+    document.addEventListener("nativeScannerBack", async () => {
+        if (nativeScanMode || (scannerOverlay && !scannerOverlay.classList.contains("hidden"))) {
+            await closeOverlay();
+        }
+    });
+
     async function stopAllScanners() {
         if (detectionInterval) {
             clearInterval(detectionInterval);

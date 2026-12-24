@@ -34,6 +34,12 @@ import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "NativeScanner", permissions = {@Permission(alias = "camera", strings = {Manifest.permission.CAMERA})})
 public class NativeScannerPlugin extends Plugin {
+    private static volatile boolean scannerActiveForBack = false;
+
+    public static boolean isScannerActiveForBack() {
+        return scannerActiveForBack;
+    }
+
     private ProcessCameraProvider provider;
     private Camera camera;
     private PreviewView previewView;
@@ -62,6 +68,7 @@ public class NativeScannerPlugin extends Plugin {
     }
 
     private void startWithPermission(PluginCall call) {
+        scannerActiveForBack = true;
         mode = call.getString("mode", "barcode");
         singleResultSent = false;
         int formats = mode.equals("qr") ? Barcode.FORMAT_QR_CODE :
@@ -95,9 +102,9 @@ public class NativeScannerPlugin extends Plugin {
                         cameraInfo.put("zoomMax", zoomState != null ? zoomState.getMaxZoomRatio() : 3.0f);
                         cameraInfo.put("cameraFacing", "back");
                         call.resolve(cameraInfo);
-                    } catch (Exception e) { detachPreview(); call.reject("Camera start failed: " + e.getMessage(), e); }
+                    } catch (Exception e) { scannerActiveForBack = false; detachPreview(); call.reject("Camera start failed: " + e.getMessage(), e); }
                 }, ContextCompat.getMainExecutor(getContext()));
-            } catch (Exception e) { call.reject("Camera preview failed: " + e.getMessage(), e); }
+            } catch (Exception e) { scannerActiveForBack = false; detachPreview(); call.reject("Camera preview failed: " + e.getMessage(), e); }
         });
     }
 
@@ -152,6 +159,7 @@ public class NativeScannerPlugin extends Plugin {
     }
     @PluginMethod public void stop(PluginCall call) {
         active = false;
+        scannerActiveForBack = false;
         getActivity().runOnUiThread(() -> {
             try {
                 if (provider != null) provider.unbindAll();
@@ -167,6 +175,7 @@ public class NativeScannerPlugin extends Plugin {
     }
     @Override protected void handleOnDestroy() {
         active = false;
+        scannerActiveForBack = false;
         if (provider != null) provider.unbindAll();
         if (scanner != null) scanner.close();
         executor.shutdown();
