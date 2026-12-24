@@ -22,7 +22,7 @@ public class CsvFilePlugin extends Plugin {
             throw new IllegalStateException("CSV download requires Android 10 or later.");
         }
         String safeName = (requestedName == null ? "SagarBarcode_Data" : requestedName)
-            .replaceAll("[\\\\/:*?\"<>|]", "_").replaceAll("(?i)\\\\.csv$", "").trim();
+            .replaceAll("[\\\\/:*?\"<>|]", "_").replaceAll("(?i)\\.csv$", "").trim();
         if (safeName.isEmpty()) safeName = "SagarBarcode_Data";
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName + ".csv");
