@@ -1,5 +1,6 @@
 package com.sagar.sagarbarcode;
 
+import android.Manifest;
 import android.graphics.Color;
 import android.util.Size;
 import android.view.View;
@@ -19,6 +20,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mlkit.vision.barcode.BarcodeScanner;
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions;
@@ -28,7 +31,7 @@ import com.google.mlkit.vision.common.InputImage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-@CapacitorPlugin(name = "NativeScanner")
+@CapacitorPlugin(name = "NativeScanner", permissions = {@Permission(alias = "camera", strings = {Manifest.permission.CAMERA})})
 public class NativeScannerPlugin extends Plugin {
     private ProcessCameraProvider provider;
     private Camera camera;
@@ -44,6 +47,20 @@ public class NativeScannerPlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
+        if (!hasPermission("camera")) {
+            requestPermissionForAlias("camera", call, "cameraPermissionCallback");
+            return;
+        }
+        startWithPermission(call);
+    }
+
+    @PermissionCallback
+    private void cameraPermissionCallback(PluginCall call) {
+        if (hasPermission("camera")) startWithPermission(call);
+        else call.reject("Camera permission is required to scan.");
+    }
+
+    private void startWithPermission(PluginCall call) {
         mode = call.getString("mode", "barcode");
         singleResultSent = false;
         int formats = mode.equals("qr") ? Barcode.FORMAT_QR_CODE :
