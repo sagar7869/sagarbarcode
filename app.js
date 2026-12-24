@@ -752,6 +752,9 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             if (!share && nativePlugin.saveXlsx) {
                 await nativePlugin.saveXlsx({ fileName, contentBase64 });
+                if (nativePlugin.requestNotificationPermission) {
+                    await nativePlugin.requestNotificationPermission();
+                }
                 return;
             }
         }
