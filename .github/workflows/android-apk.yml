@@ -2,7 +2,7 @@ name: Build SagarBarcode APK
 
 on:
   push:
-    branches: [main, native-camerax-scanner]
+    branches: [main, native-camerax-scanner, fix/native-camera-permission-zoom]
     paths:
       - "index.html"
       - "app.js"

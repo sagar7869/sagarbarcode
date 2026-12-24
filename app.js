@@ -17,6 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
         : null;
     let nativeScannerListener = null;
     let nativeScanMode = null;
+    let nativeZoomMax = 3;
 
     async function startNativeScanner(mode, onDetected) {
         if (!nativeScannerPlugin) return false;
@@ -26,14 +27,25 @@ document.addEventListener("DOMContentLoaded", () => {
             scannerOverlay.classList.remove("hidden");
             document.documentElement.classList.add("native-scanning");
             document.body.classList.add("native-scanning");
-            document.getElementById("zoomSlider").value = 1;
+            const zoomSlider = document.getElementById("zoomSlider");
+            zoomSlider.min = "1";
+            zoomSlider.max = "3";
+            zoomSlider.step = "0.1";
+            zoomSlider.value = "1";
+            nativeZoomMax = 3;
             isFlashOn = false;
             updateFlashUI();
             nativeScanMode = mode;
             nativeScannerListener = await nativeScannerPlugin.addListener("barcodeDetected", event => {
                 if (event && event.value) onDetected(event.value);
             });
-            await nativeScannerPlugin.start({ mode });
+            const cameraInfo = await nativeScannerPlugin.start({ mode });
+            if (cameraInfo && Number(cameraInfo.zoomMax) > 1) {
+                nativeZoomMax = Number(cameraInfo.zoomMax);
+                zoomSlider.max = String(nativeZoomMax);
+                zoomSlider.min = String(Number(cameraInfo.zoomMin) || 1);
+                zoomSlider.value = zoomSlider.min;
+            }
             return true;
         } catch (error) {
             document.documentElement.classList.remove("native-scanning");
@@ -41,7 +53,8 @@ document.addEventListener("DOMContentLoaded", () => {
             nativeScanMode = null;
             if (nativeScannerListener) { await nativeScannerListener.remove(); nativeScannerListener = null; }
             alert("Native camera start error: " + (error.message || error));
-            return false;
+            // Do not silently switch an installed APK to the WebView camera.
+            return true;
         }
     }
 
@@ -81,7 +94,9 @@ document.addEventListener("DOMContentLoaded", () => {
         camElem.innerHTML = '<video id="camVideo" autoplay playsinline></video>';
 
         scannerOverlay.classList.remove("hidden");
-        document.getElementById("zoomSlider").value = 1;
+        document.getElementById("zoomSlider").min = "1";
+        document.getElementById("zoomSlider").max = "3";
+        document.getElementById("zoomSlider").value = "1";
         isFlashOn = false;
         updateFlashUI();
         
