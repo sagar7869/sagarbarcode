@@ -71,8 +71,8 @@ public class NativeScannerPlugin extends Plugin {
         scannerActiveForBack = true;
         mode = call.getString("mode", "barcode");
         singleResultSent = false;
-        int formats = mode.equals("qr") ? Barcode.FORMAT_QR_CODE :
-            Barcode.FORMAT_CODE_128 | Barcode.FORMAT_CODE_39 | Barcode.FORMAT_EAN_13;
+        // QR mode is QR-only; barcode mode enables every format supported by ML Kit.
+        int formats = mode.equals("qr") ? Barcode.FORMAT_QR_CODE : Barcode.FORMAT_ALL_FORMATS;
         if (scanner != null) scanner.close();
         scanner = BarcodeScanning.getClient(new BarcodeScannerOptions.Builder().setBarcodeFormats(formats).build());
         getActivity().runOnUiThread(() -> {
@@ -96,6 +96,20 @@ public class NativeScannerPlugin extends Plugin {
                         provider.unbindAll();
                         camera = provider.bindToLifecycle(getActivity(), CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis);
                         active = true;
+                        // Trigger autofocus and auto-exposure at the centre of the scan frame.
+                        try {
+                            androidx.camera.core.MeteringPoint centre =
+                                previewView.getMeteringPointFactory().createPoint(0.5f, 0.5f);
+                            androidx.camera.core.FocusMeteringAction focusAction =
+                                new androidx.camera.core.FocusMeteringAction.Builder(centre,
+                                    androidx.camera.core.FocusMeteringAction.FLAG_AF |
+                                    androidx.camera.core.FocusMeteringAction.FLAG_AE)
+                                    .setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS)
+                                    .build();
+                            camera.getCameraControl().startFocusAndMetering(focusAction);
+                        } catch (Exception focusError) {
+                            android.util.Log.w("NativeScanner", "Centre autofocus request unavailable", focusError);
+                        }
                         androidx.camera.core.ZoomState zoomState = camera.getCameraInfo().getZoomState().getValue();
                         JSObject cameraInfo = new JSObject();
                         cameraInfo.put("zoomMin", zoomState != null ? zoomState.getMinZoomRatio() : 1.0f);
