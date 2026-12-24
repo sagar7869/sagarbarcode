@@ -24,6 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const reader = document.getElementById(mode === "qr" ? "qr-reader" : mode === "batch" ? "batch-reader" : "reader");
             if (reader) { reader.style.display = "none"; reader.innerHTML = ""; }
             scannerOverlay.classList.remove("hidden");
+            document.documentElement.classList.add("native-scanning");
             document.body.classList.add("native-scanning");
             document.getElementById("zoomSlider").value = 1;
             isFlashOn = false;
@@ -35,6 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
             await nativeScannerPlugin.start({ mode });
             return true;
         } catch (error) {
+            document.documentElement.classList.remove("native-scanning");
             document.body.classList.remove("native-scanning");
             nativeScanMode = null;
             if (nativeScannerListener) { await nativeScannerListener.remove(); nativeScannerListener = null; }
