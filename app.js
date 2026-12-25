@@ -526,7 +526,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const rows = [["Serial Number", "Date & Time"]];
             batchData.forEach(item => rows.push([item.module, item.datetime || ""]));
             await exportExcelFile(rows, fileName);
-            alert("Google Sheet updated and Batch Excel file saved in Downloads/SagarBarcode!");
+            alert("Google Sheet updated and Batch " + getExportFormatLabel() + " file exported!");
         } catch (error) { alert("Batch export / Sheet update failed: " + error.message); }
     };
 
@@ -724,6 +724,22 @@ document.addEventListener("DOMContentLoaded", () => {
         window.open("https://wa.me/?text=" + encodeURIComponent(message + "\nCSV file downloaded. Please attach it in WhatsApp."), "_blank");
     }
 
+    function isNativeBarcodeApp() {
+        return !!(window.Capacitor && window.Capacitor.isNativePlatform &&
+            window.Capacitor.isNativePlatform() && window.Capacitor.Plugins);
+    }
+
+    function rowsToCSV(rows) {
+        return rows.map(row => row.map(value => {
+            const cell = value == null ? "" : String(value);
+            return /[",\\r\\n]/.test(cell) ? '"' + cell.replace(/"/g, '""') + '"' : cell;
+        }).join(",")).join("\\r\\n");
+    }
+
+    function getExportFormatLabel() {
+        return isNativeBarcodeApp() ? "Excel" : "CSV";
+    }
+
     // Build a real XLSX workbook so Excel column widths can be stored and auto-sized.
     function buildExcelBase64(rows) {
         const worksheet = XLSX.utils.aoa_to_sheet(rows);
@@ -740,12 +756,12 @@ document.addEventListener("DOMContentLoaded", () => {
         return XLSX.write(workbook, { bookType: "xlsx", type: "base64" });
     }
 
-    async function exportExcelFile(rows, fileName, share = false, title = "SagarBarcode Excel Data", message = "Scanned data file.") {
-        const contentBase64 = buildExcelBase64(rows);
-        const nativePlugin = window.Capacitor && window.Capacitor.isNativePlatform &&
-            window.Capacitor.isNativePlatform() && window.Capacitor.Plugins
-            ? window.Capacitor.Plugins.CsvFile : null;
+    async function exportExcelFile(rows, fileName, share = false, title = "SagarBarcode Data", message = "Scanned data file.") {
+        const nativePlugin = isNativeBarcodeApp() ? window.Capacitor.Plugins.CsvFile : null;
+
+        // Native APK keeps XLSX export and Android download notifications.
         if (nativePlugin) {
+            const contentBase64 = buildExcelBase64(rows);
             if (share && nativePlugin.shareXlsx) {
                 await nativePlugin.shareXlsx({ fileName, contentBase64, title, text: message });
                 return;
@@ -758,22 +774,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
         }
-        const bytes = Uint8Array.from(atob(contentBase64), char => char.charCodeAt(0));
-        const file = new File([bytes], fileName + ".xlsx", {
-            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        });
-        if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], title, text: message });
-            return;
+
+        // Website and installed PWA use the original CSV format for download and sharing.
+        const csv = rowsToCSV(rows);
+        if (share) {
+            await shareCSVFile(csv, fileName, title, message);
+        } else {
+            await downloadBarcodeCSV(csv, fileName);
         }
-        const url = URL.createObjectURL(file);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = fileName + ".xlsx";
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 3000);
     }
 
     // ==========================================
@@ -803,7 +811,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const rows = [["Serial", "Photo", "Remark", "Date & Time"]];
                 barcodeData.forEach(e => rows.push([e.module, e.image, e.remark, e.datetime]));
                 await exportExcelFile(rows, fileName);
-                alert("Google Sheet updated and Excel file saved in Downloads/SagarBarcode!");
+                alert("Google Sheet updated and " + getExportFormatLabel() + " file exported!");
             } catch (err) { alert("Export / Sheet update failed: " + err.message); }
         };
     }
@@ -866,7 +874,7 @@ document.addEventListener("DOMContentLoaded", () => {
             qrDataList.forEach(e => rows.push([e.data, e.time]));
             try {
                 await exportExcelFile(rows, "SagarQR_Data");
-                alert("QR Excel file saved in Downloads/SagarBarcode!");
+                alert("QR " + getExportFormatLabel() + " file exported!");
             } catch (error) { alert("QR Excel export failed: " + error.message); }
         };
     }
