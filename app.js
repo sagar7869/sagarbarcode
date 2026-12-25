@@ -747,10 +747,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function rowsToCSV(rows) {
-        return "\uFEFF" + rows.map(row => row.map(value => {
+        // RFC 4180 CSV: one record per line, one field per column, and no BOM
+        // (some WhatsApp/spreadsheet previews display the BOM as the visible text ï»¿).
+        return rows.map(row => row.map(value => {
             const cell = value == null ? "" : String(value);
-            // Quote commas, quotes, and actual line breaks so every record stays in its cell.
-            return /[",\r\n]/.test(cell) ? '"' + cell.replace(/"/g, '""') + '"' : cell;
+            return '"' + cell.replace(/"/g, '""') + '"';
         }).join(",")).join("\r\n");
     }
 
