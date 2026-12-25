@@ -23,7 +23,12 @@
 <body>
 
 <header>
-  <h1>SagarBarcode Scanner</h1>
+  <div class="header-content">
+    <h1>SagarBarcode Scanner</h1>
+    <a id="apkDownloadBtn" class="apk-download-btn" href="https://github.com/sagar7869/sagarbarcode/actions/runs/51833710226" target="_blank" rel="noopener noreferrer" aria-label="Download SagarBarcode Android APK from official GitHub build">
+      <span aria-hidden="true">⬇</span> Download APK
+    </a>
+  </div>
 </header>
 
 <nav>
@@ -158,6 +163,13 @@
 <footer>Design by – Sagar Hirole</footer>
 
 <script src="app.js"></script>
+<script>
+  // APK is already installed on native devices; show this download link only on web/PWA.
+  if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+    const apkButton = document.getElementById("apkDownloadBtn");
+    if (apkButton) apkButton.hidden = true;
+  }
+</script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
