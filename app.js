@@ -703,7 +703,7 @@ document.addEventListener("DOMContentLoaded", () => {
             await nativeCsvPlugin.saveCsv({ fileName, content: csv });
             return;
         }
-        const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" }));
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
         const a = document.createElement("a");
         a.href = url;
         a.download = fileName + ".csv";
@@ -721,7 +721,7 @@ document.addEventListener("DOMContentLoaded", () => {
             await nativeCsvPlugin.shareCsv({ fileName, content: csv, title, text: message });
             return;
         }
-        const file = new File(["\uFEFF", csv], fileName + ".csv", { type: "text/csv;charset=utf-8" });
+        const file = new File([csv], fileName + ".csv", { type: "text/csv;charset=utf-8" });
         // Do not use canShare() as a hard blocker: some browsers report false for CSV
         // even though navigator.share() can still open the native share sheet.
         if (typeof navigator.share === "function") {
@@ -747,7 +747,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function rowsToCSV(rows) {
-        return rows.map(row => row.map(value => {
+        return "\uFEFF" + rows.map(row => row.map(value => {
             const cell = value == null ? "" : String(value);
             // Quote commas, quotes, and actual line breaks so every record stays in its cell.
             return /[",\r\n]/.test(cell) ? '"' + cell.replace(/"/g, '""') + '"' : cell;
