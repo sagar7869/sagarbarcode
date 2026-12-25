@@ -721,22 +721,24 @@ document.addEventListener("DOMContentLoaded", () => {
             await nativeCsvPlugin.shareCsv({ fileName, content: csv, title, text: message });
             return;
         }
-        const file = new File(["\uFEFF", csv], fileName + ".csv", { type: "text/csv;charset=utf-8" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        const file = new File(["\\uFEFF", csv], fileName + ".csv", { type: "text/csv" });
+        // Do not use canShare() as a hard blocker: some browsers report false for CSV
+        // even though navigator.share() can still open the native share sheet.
+        if (typeof navigator.share === "function") {
             try {
-                // Call Web Share immediately from the button action, before any network await.
+                // Keep this call immediate after filename confirmation; do not await sync first.
                 await navigator.share({ files: [file], title, text: message });
                 return;
             } catch (error) {
                 if (error && error.name === "AbortError") throw error;
-                // Some browsers/PWAs deny file sharing. Preserve the CSV export as a fallback.
                 await downloadBarcodeCSV(csv, fileName);
-                alert("Browser ne WhatsApp file sharing allow nahi ki. CSV download ho gayi hai; WhatsApp mein attach kar dein.");
+                alert("Is browser ne CSV file sharing support nahi ki. CSV download ho gayi hai; WhatsApp mein attach kar dein.");
                 return;
             }
         }
+        // Browsers without Web Share file support cannot attach files to WhatsApp via wa.me.
         await downloadBarcodeCSV(csv, fileName);
-        window.open("https://wa.me/?text=" + encodeURIComponent(message + "\nCSV file downloaded. Please attach it in WhatsApp."), "_blank");
+        window.open("https://wa.me/?text=" + encodeURIComponent(message + "\\nCSV file downloaded. Please attach it in WhatsApp."), "_blank");
     }
 
     function isNativeBarcodeApp() {
