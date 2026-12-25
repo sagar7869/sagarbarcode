@@ -535,12 +535,18 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!batchData.length) return alert("Share karne ke liye koi batch data nahi hai!");
         const fileName = await showFileNamePopup("SagarBarcode_Batch");
         if (!fileName) return;
-        try {
-            await syncBatchToSheet(fileName);
-            const rows = [["Serial Number", "Date & Time"]];
-            batchData.forEach(item => rows.push([item.module, item.datetime || ""]));
-            await exportExcelFile(rows, fileName, true, "SagarBarcode Batch Data", "Batch scanned barcode serial numbers.");
-        } catch (error) { if (error.name !== "AbortError") alert("Batch share / Sheet update failed: " + error.message); }
+        const rows = [["Serial Number", "Date & Time"]];
+        batchData.forEach(item => rows.push([item.module, item.datetime || ""]));
+        // Open the file share sheet from the user's click before awaiting the sheet sync.
+        const shareTask = exportExcelFile(rows, fileName, true, "SagarBarcode Batch Data", "Batch scanned barcode serial numbers.");
+        const syncTask = syncBatchToSheet(fileName);
+        const [shareResult, syncResult] = await Promise.allSettled([shareTask, syncTask]);
+        if (shareResult.status === "rejected" && shareResult.reason?.name !== "AbortError") {
+            alert("Batch CSV share failed: " + (shareResult.reason?.message || shareResult.reason));
+        }
+        if (syncResult.status === "rejected") {
+            alert("Batch CSV sharing/download is separate, but Google Sheet update failed: " + (syncResult.reason?.message || syncResult.reason));
+        }
     };
 
     const syncBatchBtn = document.getElementById("syncBatchBtn");
@@ -717,8 +723,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const file = new File(["\uFEFF", csv], fileName + ".csv", { type: "text/csv;charset=utf-8" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], title, text: message });
-            return;
+            try {
+                // Call Web Share immediately from the button action, before any network await.
+                await navigator.share({ files: [file], title, text: message });
+                return;
+            } catch (error) {
+                if (error && error.name === "AbortError") throw error;
+                // Some browsers/PWAs deny file sharing. Preserve the CSV export as a fallback.
+                await downloadBarcodeCSV(csv, fileName);
+                alert("Browser ne WhatsApp file sharing allow nahi ki. CSV download ho gayi hai; WhatsApp mein attach kar dein.");
+                return;
+            }
         }
         await downloadBarcodeCSV(csv, fileName);
         window.open("https://wa.me/?text=" + encodeURIComponent(message + "\nCSV file downloaded. Please attach it in WhatsApp."), "_blank");
@@ -884,12 +899,18 @@ document.addEventListener("DOMContentLoaded", () => {
         shareWaBtn.onclick = async () => {
             if (barcodeData.length === 0) return alert("Share karne ke liye koi data nahi hai!");
             const fileName = await showFileNamePopup("SagarBarcode_Data"); if (!fileName) return;
-            try {
-                await syncBarcodeToSheet(fileName);
-                const rows = [["Serial", "Photo", "Remark", "Date & Time"]];
-                barcodeData.forEach(e => rows.push([e.module, e.image, e.remark, e.datetime]));
-                await exportExcelFile(rows, fileName, true, "SagarBarcode Data", "Scanned Barcode Data file.");
-            } catch (err) { if (err.name !== "AbortError") alert("WhatsApp share / Sheet update failed: " + err.message); }
+            const rows = [["Serial", "Photo", "Remark", "Date & Time"]];
+            barcodeData.forEach(e => rows.push([e.module, e.image, e.remark, e.datetime]));
+            // Start the browser share sheet immediately; do not wait for Google Sheet network sync.
+            const shareTask = exportExcelFile(rows, fileName, true, "SagarBarcode Data", "Scanned Barcode Data file.");
+            const syncTask = syncBarcodeToSheet(fileName);
+            const [shareResult, syncResult] = await Promise.allSettled([shareTask, syncTask]);
+            if (shareResult.status === "rejected" && shareResult.reason?.name !== "AbortError") {
+                alert("CSV share failed: " + (shareResult.reason?.message || shareResult.reason));
+            }
+            if (syncResult.status === "rejected") {
+                alert("CSV sharing/download is separate, but Google Sheet update failed: " + (syncResult.reason?.message || syncResult.reason));
+            }
         };
     }
 
